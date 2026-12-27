@@ -157,13 +157,13 @@ class MainActivity : AppCompatActivity() {
         renderDownloads()
         if (Build.VERSION.SDK_INT >= 33) permissions.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    /** Pale glass chrome: dark system-bar icons, transparent status bar, pale navigation bar. */
+    /** Snaptube pitch dark chrome: pure black system bars and white status/nav icons. */
     private fun applyGlassChrome() {
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.argb(236, 0xEA, 0xF4, 0xFC)
+        window.statusBarColor = Color.rgb(0x12, 0x12, 0x12)
+        window.navigationBarColor = Color.rgb(0x12, 0x12, 0x12)
         if (Build.VERSION.SDK_INT >= 26) {
-            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and
+                (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
         }
         if (Build.VERSION.SDK_INT >= 29) window.isStatusBarContrastEnforced = false
     }
@@ -350,7 +350,7 @@ class MainActivity : AppCompatActivity() {
                         scaleType=ImageView.ScaleType.FIT_CENTER
                         background=GradientDrawable().apply {
                             shape=GradientDrawable.OVAL
-                            setColor(Color.argb(20,12,22,32))
+                            setColor(Color.rgb(0x22, 0x22, 0x24))
                         }
                         elevation=Dock.px(this@MainActivity,3f)
                         if(host.isBlank()) {

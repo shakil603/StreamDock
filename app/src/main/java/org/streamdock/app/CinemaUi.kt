@@ -24,13 +24,13 @@ import com.google.android.material.textfield.TextInputLayout
  * download, resolver or TeraBox behaviour is touched.
  */
 object CinemaUi {
-    val background = Color.rgb(0xE4, 0xEF, 0xF9)
-    val surface = Color.argb(214, 255, 255, 255)
+    val background = Color.rgb(0x12, 0x12, 0x12)
+    val surface = Color.argb(240, 0x1C, 0x1C, 0x1E)
     /** Accent. Kept under the historical name so every existing screen picks it up. */
-    val red = Dock.accent
-    val muted = Dock.inkSoft
-    val paper = Dock.ink
-    val hairline = Dock.line
+    val red = Color.rgb(0xF5, 0xB8, 0x00)
+    val muted = Color.rgb(0x8E, 0x8E, 0x93)
+    val paper = Color.rgb(0xFF, 0xFF, 0xFF)
+    val hairline = Color.rgb(0x28, 0x28, 0x2A)
 
     fun dp(c: Context, n: Int) = Dock.dp(c, n)
 
@@ -98,15 +98,15 @@ object CinemaUi {
         insetBottom = 0
         stateListAnimator = null
         if (secondary) {
-            backgroundTintList = ColorStateList.valueOf(Color.argb(200, 255, 255, 255))
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(0x28, 0x28, 0x2A))
             strokeWidth = dp(c, 1)
-            strokeColor = ColorStateList.valueOf(Color.argb(130, 176, 208, 234))
+            strokeColor = ColorStateList.valueOf(Color.argb(60, 255, 255, 255))
             setTextColor(paper)
             elevation = dp(c, 2).toFloat()
         } else {
-            backgroundTintList = ColorStateList.valueOf(Dock.ink)
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(0xF5, 0xB8, 0x00))
             strokeWidth = 0
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(0x12, 0x12, 0x12))
             elevation = dp(c, 8).toFloat()
         }
         setOnClickListener { action() }
@@ -138,19 +138,22 @@ object CinemaUi {
      */
     fun nav(c: Context, selected: Int, action: (Int) -> Unit): LinearLayout = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(dp(c, 6), dp(c, 6), dp(c, 6), dp(c, 6))
+        setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4))
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.argb(238, 255, 255, 255), Color.argb(214, 234, 244, 252))).apply {
+            intArrayOf(Color.rgb(0x18, 0x18, 0x1A), Color.rgb(0x12, 0x12, 0x12))).apply {
             cornerRadius = Dock.px(c, 26f)
-            setStroke(dp(c, 1), Color.argb(150, 255, 255, 255))
+            setStroke(dp(c, 1), Color.argb(40, 255, 255, 255))
         }
         val icons = listOf("home", "box", "globe", "download", "tools")
         listOf("Home", "Tera", "Browser", "Downloads", "Tools").forEachIndexed { i, label ->
-            val tint = if (i == selected) Dock.accent else Dock.inkSoft
+            val tint = if (i == selected) Color.rgb(0xF5, 0xB8, 0x00) else Color.rgb(0x8E, 0x8E, 0x93)
             val cell = LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = if (i == selected) Dock.glass(c, 18f, 1f) else null
+                background = if (i == selected) GradientDrawable().apply {
+                    cornerRadius = Dock.px(c, 18f)
+                    setColor(Color.argb(40, 245, 184, 0))
+                } else null
                 isClickable = true
                 isFocusable = true
                 contentDescription = label

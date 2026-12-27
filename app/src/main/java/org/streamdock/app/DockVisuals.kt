@@ -36,13 +36,13 @@ import java.util.Random
  * from Android 7 to current.
  */
 object Dock {
-    val ink = Color.rgb(0x0C, 0x16, 0x20)
-    val inkSoft = Color.rgb(0x57, 0x6A, 0x7B)
-    val inkFaint = Color.rgb(0x8A, 0x9C, 0xAC)
-    val accent = Color.rgb(0x18, 0x8F, 0xD6)
-    val accentSoft = Color.rgb(0x5A, 0xCB, 0xF2)
-    val line = Color.rgb(0xC4, 0xD7, 0xE7)
-    val iceGrad = intArrayOf(0xFF8FE6FF.toInt(), 0xFF3FB7F2.toInt(), 0xFF5C7BFF.toInt())
+    val ink = Color.rgb(0xFF, 0xFF, 0xFF)
+    val inkSoft = Color.rgb(0x8E, 0x8E, 0x93)
+    val inkFaint = Color.rgb(0x5A, 0x5A, 0x5E)
+    val accent = Color.rgb(0xF5, 0xB8, 0x00)
+    val accentSoft = Color.rgb(0xFF, 0xD5, 0x4F)
+    val line = Color.rgb(0x28, 0x28, 0x2A)
+    val iceGrad = intArrayOf(0xFFFFE082.toInt(), 0xFFF5B800.toInt(), 0xFFFFA000.toInt())
 
     private val faces = HashMap<String, Typeface>()
     private fun face(context: Context, asset: String, fallback: String, style: Int): Typeface =
@@ -71,8 +71,8 @@ object Dock {
             }
         }
         if (Build.VERSION.SDK_INT >= 28) {
-            view.outlineAmbientShadowColor = Color.argb(66, 0x6E, 0x93, 0xB2)
-            view.outlineSpotShadowColor = Color.argb(84, 0x53, 0x7C, 0x9C)
+            view.outlineAmbientShadowColor = Color.argb(80, 0, 0, 0)
+            view.outlineSpotShadowColor = Color.argb(120, 0, 0, 0)
         }
     }
 
@@ -124,29 +124,29 @@ class GlassSurface(
         body = LinearGradient(
             0f, 0f, 0f, h,
             intArrayOf(
-                Color.argb((238 * strength).toInt(), 255, 255, 255),
-                Color.argb((198 * strength).toInt(), 248, 252, 255),
-                Color.argb((170 * strength).toInt(), 222, 236, 248)
+                Color.argb((245 * strength).toInt(), 28, 28, 30),
+                Color.argb((235 * strength).toInt(), 22, 22, 24),
+                Color.argb((250 * strength).toInt(), 18, 18, 20)
             ),
             floatArrayOf(0f, 0.52f, 1f), Shader.TileMode.CLAMP
         )
         spec = RadialGradient(
             w * 0.85f, -h * 0.10f, w * 0.90f,
-            Color.argb((92 * strength).toInt(), 255, 255, 255), Color.TRANSPARENT,
+            Color.argb((40 * strength).toInt(), 255, 255, 255), Color.TRANSPARENT,
             Shader.TileMode.CLAMP
         )
         shade = LinearGradient(
             0f, h * 0.55f, 0f, h,
-            intArrayOf(Color.TRANSPARENT, Color.argb((26 * strength).toInt(), 22, 46, 70)),
+            intArrayOf(Color.TRANSPARENT, Color.argb((50 * strength).toInt(), 0, 0, 0)),
             floatArrayOf(0f, 1f), Shader.TileMode.CLAMP
         )
         rim = LinearGradient(
             0f, 0f, w, h,
             intArrayOf(
-                Color.argb(230, 255, 255, 255),
-                Color.argb(155, 173, 232, 255),
-                Color.argb(125, 232, 201, 255),
-                Color.argb(110, 255, 214, 184)
+                Color.argb(80, 255, 255, 255),
+                Color.argb(40, 245, 184, 0),
+                Color.argb(25, 255, 255, 255),
+                Color.argb(50, 40, 40, 44)
             ),
             floatArrayOf(0f, 0.38f, 0.70f, 1f), Shader.TileMode.CLAMP
         )
@@ -171,7 +171,7 @@ class GlassSurface(
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = strokePx
         paint.strokeCap = Paint.Cap.ROUND
-        paint.color = Color.argb((210 * strength).toInt(), 255, 255, 255)
+        paint.color = Color.argb((40 * strength).toInt(), 255, 255, 255)
         canvas.drawLine(radiusPx * 0.55f, strokePx * 0.8f, w - radiusPx * 0.55f, strokePx * 0.8f, paint)
         canvas.restoreToCount(save)
 
@@ -194,8 +194,7 @@ class GlassSurface(
 }
 
 /**
- * Page backdrop: a cold silver sky with three soft aurora pools (cyan, violet, peach) and a very
- * light film grain. Drawn once per size change; costs nothing while the user scrolls.
+ * Page backdrop: Snaptube signature deep pitch dark background with subtle warm gold ambient glow.
  */
 class AuroraBackdrop(private val density: Float) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -224,7 +223,7 @@ class AuroraBackdrop(private val density: Float) : Drawable() {
         if (w <= 0f || h <= 0f) return
         sky = LinearGradient(
             0f, 0f, 0f, h,
-            intArrayOf(0xFFF7FBFF.toInt(), 0xFFEAF3FB.toInt(), 0xFFDCEAF6.toInt(), 0xFFD0E1F0.toInt()),
+            intArrayOf(0xFF141414.toInt(), 0xFF121212.toInt(), 0xFF101010.toInt(), 0xFF0D0D0D.toInt()),
             floatArrayOf(0f, 0.42f, 0.78f, 1f), Shader.TileMode.CLAMP
         )
     }
@@ -244,10 +243,9 @@ class AuroraBackdrop(private val density: Float) : Drawable() {
         paint.shader = sky
         canvas.drawRect(0f, 0f, w, h, paint)
 
-        pool(canvas, w * 0.10f, h * 0.05f, w * 0.95f, 0x7CD8FF, 120)
-        pool(canvas, w * 0.98f, h * 0.30f, w * 0.85f, 0xB9A7FF, 96)
-        pool(canvas, w * 0.18f, h * 0.72f, w * 0.95f, 0xFFCFB4, 78)
-        pool(canvas, w * 0.72f, h * 0.95f, w * 0.80f, 0x9FE8FF, 70)
+        pool(canvas, w * 0.50f, h * 0.05f, w * 0.90f, 0xF5B800, 22)
+        pool(canvas, w * 0.18f, h * 0.70f, w * 0.85f, 0x1E88E5, 15)
+        pool(canvas, w * 0.82f, h * 0.88f, w * 0.75f, 0xF5B800, 18)
 
         val grainSave = canvas.save()
         canvas.clipRect(0f, 0f, w, h)
@@ -255,7 +253,7 @@ class AuroraBackdrop(private val density: Float) : Drawable() {
             grainMatrix.setScale(density.coerceAtLeast(1f), density.coerceAtLeast(1f))
             it.setLocalMatrix(grainMatrix)
             paint.shader = it
-            paint.alpha = 30
+            paint.alpha = 20
             canvas.drawRect(0f, 0f, w, h, paint)
             paint.alpha = 255
         }
@@ -285,8 +283,8 @@ class ChromeText(context: Context, label: String, size: Float, tracking: Float =
         paint.shader = LinearGradient(
             0f, 0f, width, 0f,
             intArrayOf(
-                0xFF6E7A86.toInt(), 0xFFFDFEFF.toInt(), 0xFFAEBBC8.toInt(),
-                0xFF56636F.toInt(), 0xFFE7F0F8.toInt()
+                0xFFFFD54F.toInt(), 0xFFFFF8E1.toInt(), 0xFFFFCA28.toInt(),
+                0xFFFFA000.toInt(), 0xFFFFE082.toInt()
             ),
             floatArrayOf(0f, 0.24f, 0.50f, 0.74f, 1f), Shader.TileMode.CLAMP
         )
@@ -315,12 +313,12 @@ class GlassProgress(context: Context) : ProgressBar(context, null, android.R.att
         val height = height.toFloat().coerceAtLeast(1f)
         val radius = height / 2f
 
-        track.color = Color.argb(165, 255, 255, 255)
+        track.color = Color.argb(40, 255, 255, 255)
         canvas.drawRoundRect(0f, 0f, width, height, radius, radius, track)
 
         edge.style = Paint.Style.STROKE
         edge.strokeWidth = density
-        edge.color = Color.argb(90, 120, 152, 178)
+        edge.color = Color.argb(40, 255, 255, 255)
         canvas.drawRoundRect(density / 2f, density / 2f, width - density / 2f, height - density / 2f, radius, radius, edge)
 
         val fraction = if (max > 0) progress.toFloat() / max else 0f

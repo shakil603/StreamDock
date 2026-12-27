@@ -96,10 +96,12 @@ class BrowserActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.argb(236,0xEA,0xF4,0xFC)
-        if (Build.VERSION.SDK_INT >= 26) window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.statusBarColor = android.graphics.Color.rgb(0x12, 0x12, 0x12)
+        window.navigationBarColor = android.graphics.Color.rgb(0x12, 0x12, 0x12)
+        if (Build.VERSION.SDK_INT >= 26) {
+            window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and
+                (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR).inv()
+        }
         search=runCatching { BrowserPolicy.Search.valueOf(prefs.getString("search","GOOGLE")!!) }.getOrDefault(BrowserPolicy.Search.GOOGLE)
         buildUi()
         restoreSession()
