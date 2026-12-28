@@ -32,6 +32,21 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon newpipe-extractor:test testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Report lint error locations
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          report = Path('app/build/reports/lint-results-debug.xml')
+          if report.exists():
+              for issue in ET.parse(report).getroot().findall('issue'):
+                  if issue.get('severity') == 'Error':
+                      location = issue.find('location')
+                      file = location.get('file', '') if location is not None else ''
+                      line = location.get('line', '1') if location is not None else '1'
+                      print(f"::error file={file},line={line}::{issue.get('id')}: {issue.get('message')}")
+          PY
       - name: Verify Android 9 URL codec compatibility in APK
         run: python3 tools/verify_url_codec_dex.py app/build/outputs/apk/debug/app-debug.apk
       - name: Verify packaged FFmpeg runtime dependencies for every ABI
