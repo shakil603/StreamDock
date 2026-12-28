@@ -308,7 +308,7 @@ object DownloadCenter {
                 if (!item.active) return
                 if (DownloadEngine.looksLikeErrorPage(file)) throw IOException("The server returned a page instead of the file.")
                 if (item.total > 0 && file.length() != item.total) {
-                    throw IOException("The server stopped early: ${file.length()} of ${item.total} bytes. That is a preview clip, not the original file — tap Resume to fetch the rest, or open the in-app TeraBox check.")
+                    throw IOException("The server stopped early: ${file.length()} of ${item.total} bytes. Tap Resume to fetch the rest.")
                 }
                 if (!DownloadEngine.isComplete(item, file)) {
                     // Unknown-size single-stream downloads finish when the server closes the stream.

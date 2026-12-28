@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -133,52 +134,42 @@ object CinemaUi {
         }
 
     /**
-     * Bottom navigation. Structure, height, icon order, labels and click routing are unchanged from
-     * the approved version — only the surface now speaks the glass language.
+     * Bottom navigation. Exactly 3 Snaptube tabs: Download, Play, Tools.
      */
     fun nav(c: Context, selected: Int, action: (Int) -> Unit): LinearLayout = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4))
-        background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.rgb(0x18, 0x18, 0x1A), Color.rgb(0x12, 0x12, 0x12))).apply {
-            cornerRadius = Dock.px(c, 26f)
-            setStroke(dp(c, 1), Color.argb(40, 255, 255, 255))
-        }
-        val icons = listOf("home", "box", "globe", "download", "tools")
-        listOf("Home", "Tera", "Browser", "Downloads", "Tools").forEachIndexed { i, label ->
-            val tint = if (i == selected) Color.rgb(0xF5, 0xB8, 0x00) else Color.rgb(0x8E, 0x8E, 0x93)
+        setPadding(0, 0, 0, 0)
+        background = ColorDrawable(Color.rgb(0x12, 0x12, 0x12))
+        val icons = listOf("snapDownload", "snapPlay", "snapTools")
+        listOf("Download", "Play", "Tools").forEachIndexed { i, label ->
+            val tint = if (i == selected) Color.rgb(0xFF, 0xFF, 0xFF) else Color.rgb(0x8E, 0x8E, 0x93)
             val cell = LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                background = if (i == selected) GradientDrawable().apply {
-                    cornerRadius = Dock.px(c, 18f)
-                    setColor(Color.argb(40, 245, 184, 0))
-                } else null
                 isClickable = true
                 isFocusable = true
                 contentDescription = label
-                setPadding(dp(c, 1), dp(c, 5), dp(c, 1), dp(c, 4))
+                setPadding(dp(c, 2), dp(c, 7), dp(c, 2), dp(c, 5))
                 addView(ImageView(c).apply {
                     setImageDrawable(DockIcon(icons[i], tint))
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                }, LinearLayout.LayoutParams(dp(c, 19), dp(c, 19)))
+                }, LinearLayout.LayoutParams(dp(c, 22), dp(c, 22)))
                 addView(TextView(c).apply {
                     text = label
                     setTextColor(tint)
-                    typeface = if (i == selected) Dock.bold(c) else Dock.medium(c)
+                    typeface = if (i == selected) Dock.bold(c) else Dock.regular(c)
                     gravity = Gravity.CENTER
                     maxLines = 1
                     isSingleLine = true
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(0, dp(c, 1), 0, 0)
+                    setPadding(0, dp(c, 2), 0, 0)
                     TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
-                        this, 7, 10, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+                        this, 8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 }, LinearLayout.LayoutParams(-1, -2))
                 setOnClickListener { action(i) }
             }
-            addView(cell, LinearLayout.LayoutParams(0, dp(c, 52), 1f).apply { setMargins(dp(c, 3), 0, dp(c, 3), 0) })
+            addView(cell, LinearLayout.LayoutParams(0, dp(c, 52), 1f))
         }
-        Dock.depth(this, Dock.px(c, 26f), Dock.px(c, 6f))
     }
 
     /** Frosted pill used for the search field and inline controls. */
@@ -218,6 +209,10 @@ object CinemaUi {
 
 class DockIcon(name: String, private val color: Int = Color.WHITE) : Drawable() {
     private val path = androidx.core.graphics.PathParser.createPathFromPathData(when (name) {
+        "snapDownload" -> "M15.5,15.5 L20.5,20.5 M10,3.5 A6.5,6.5 0,1,0 10,16.5 A6.5,6.5 0,1,0 10,3.5 Z"
+        "snapPlay" -> "M4,5 C4,3.9 4.9,3 6,3 L18,3 C19.1,3 20,3.9 20,5 L20,19 C20,20.1 19.1,21 18,21 L6,21 C4.9,21 4,20.1 4,19 Z M10,8.5 L16,12 L10,15.5 Z"
+        "snapTools" -> "M4,4 L10,4 L10,10 L4,10 Z M14,4 L20,4 L20,10 L14,10 Z M4,14 L10,14 L10,20 L4,20 Z M14,14 L20,14 L20,20 L14,20 Z"
+        "downArrow" -> "M12,4 L12,15 M7.5,11 L12,15.5 L16.5,11 M4,19.5 L20,19.5"
         "home" -> "M3,10 L12,3 L21,10 M5,9 L5,21 L10,21 L10,15 L14,15 L14,21 L19,21 L19,9"
         "download" -> "M12,3 L12,16 M7,11 L12,16 L17,11 M4,17 L4,21 L20,21 L20,17"
         "video" -> "M3,6 L21,6 L21,18 L3,18 Z M10,9.5 L15,12 L10,14.5 Z"

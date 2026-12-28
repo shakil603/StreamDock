@@ -11,9 +11,6 @@ import androidx.work.*
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.schabi.newpipe.extractor.NewPipe
-import org.streamdock.app.terabox.TeraFile
-import org.streamdock.app.terabox.TeraMedia
-import org.streamdock.app.terabox.TeraTransfer
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import java.io.File
 
@@ -52,13 +49,9 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
         folder.deleteRecursively()
         folder.mkdirs()
         try {
-            require(inputData.getString("teraJob") == null) { "This old TeraBox job format is no longer used. Analyze the share again in the TeraBox section." }
-            val teraUrl = inputData.getString("teraUrl")
-            setForegroundAsync(foreground()).get()
             val kind = OutputKind.valueOf(inputData.getString("kind") ?: "MP4")
             val local = inputData.getString("local")
-            if (teraUrl != null) downloadTera(folder,teraUrl)
-            else if (local != null) {
+            if (local != null) {
                 engine = "Local / FFmpeg"
                 convertLocal(Uri.parse(local), folder, kind)
             } else download(folder, kind)
@@ -135,25 +128,6 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
             processor.cancel()
             folder.deleteRecursively()
         }
-    }
-    /** Resolved TeraBox file link with bounded resume retries; Referer headers belong to the same first-party share chain. */
-    private fun downloadTera(folder: File, url: String) {
-        engine = "TeraBox"
-        val name = inputData.getString("teraName").orEmpty().ifBlank { "terabox-file" }
-        val expected = inputData.getLong("teraSize", -1L)
-        val extension = name.substringAfterLast('.', "bin").lowercase().take(8).filter { it.isLetterOrDigit() }.ifBlank { "bin" }
-        val output = File(folder, "media.$extension")
-        val transport = TeraTransfer(httpClient())
-        try {
-            transport.download(TeraMedia(url, inputData.getString("teraReferer").orEmpty(), TeraFile("", name, expected, false, "", url)),
-                output, { isStopped }) { done, total ->
-                val percent = if (total > 0) (done * 96 / total).toInt() else 0
-                val label = if (total > 0) "TeraBox: ${done / 1048576} / ${total / 1048576} MB" else "TeraBox: ${done / 1048576} MB"
-                status(label, percent)
-            }
-        } finally { transport.cancel() }
-        produced = output
-        status("TeraBox: file received complete; exporting…", 97)
     }
     private fun httpClient() = okhttp3.OkHttpClient.Builder()
         .connectTimeout(25, java.util.concurrent.TimeUnit.SECONDS).readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)

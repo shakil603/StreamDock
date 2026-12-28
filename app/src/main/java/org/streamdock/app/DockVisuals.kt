@@ -194,71 +194,76 @@ class GlassSurface(
 }
 
 /**
- * Page backdrop: Snaptube signature deep pitch dark background with subtle warm gold ambient glow.
+ * Page backdrop: Snaptube signature deep pitch dark background with tilted app tiles in the upper area.
  */
 class AuroraBackdrop(private val density: Float) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private var sky: Shader? = null
-    private var grain: BitmapShader? = null
-    private var grainMatrix = Matrix()
+    private val tilePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var w = 0f
     private var h = 0f
-
-    init {
-        val size = 96
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val pixels = IntArray(size * size)
-        val random = Random(11)
-        for (i in pixels.indices) {
-            val tone = if (random.nextInt(2) == 0) 255 else 0
-            pixels[i] = Color.argb(random.nextInt(14), tone, tone, tone)
-        }
-        bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
-        grain = BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-    }
 
     override fun onBoundsChange(bounds: Rect) {
         w = bounds.width().toFloat()
         h = bounds.height().toFloat()
-        if (w <= 0f || h <= 0f) return
-        sky = LinearGradient(
-            0f, 0f, 0f, h,
-            intArrayOf(0xFF141414.toInt(), 0xFF121212.toInt(), 0xFF101010.toInt(), 0xFF0D0D0D.toInt()),
-            floatArrayOf(0f, 0.42f, 0.78f, 1f), Shader.TileMode.CLAMP
-        )
-    }
-
-    private fun pool(canvas: Canvas, cx: Float, cy: Float, radius: Float, color: Int, alpha: Int) {
-        val tinted = (color and 0x00FFFFFF) or (alpha shl 24)
-        paint.shader = RadialGradient(cx, cy, radius, tinted, Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, radius, paint)
     }
 
     override fun draw(canvas: Canvas) {
         if (w <= 0f || h <= 0f) return
         val save = canvas.save()
-        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
 
+        // 1. Solid pitch dark base (#121212)
         paint.style = Paint.Style.FILL
-        paint.shader = sky
+        paint.shader = null
+        paint.color = Color.rgb(0x12, 0x12, 0x12)
         canvas.drawRect(0f, 0f, w, h, paint)
 
-        pool(canvas, w * 0.50f, h * 0.05f, w * 0.90f, 0xF5B800, 22)
-        pool(canvas, w * 0.18f, h * 0.70f, w * 0.85f, 0x1E88E5, 15)
-        pool(canvas, w * 0.82f, h * 0.88f, w * 0.75f, 0xF5B800, 18)
+        // 2. Angled App Tiles Pattern in upper area (top 38% of screen)
+        val upperH = h * 0.38f
+        val tileSave = canvas.save()
+        canvas.clipRect(0f, 0f, w, upperH)
+        canvas.translate(w * 0.5f, upperH * 0.45f)
+        canvas.rotate(-28f)
 
-        val grainSave = canvas.save()
-        canvas.clipRect(0f, 0f, w, h)
-        grain?.let {
-            grainMatrix.setScale(density.coerceAtLeast(1f), density.coerceAtLeast(1f))
-            it.setLocalMatrix(grainMatrix)
-            paint.shader = it
-            paint.alpha = 20
-            canvas.drawRect(0f, 0f, w, h, paint)
-            paint.alpha = 255
+        val tileSize = 48f * density
+        val tileGap = 16f * density
+        val step = tileSize + tileGap
+        val rows = 6
+        val cols = 7
+        val colors = intArrayOf(
+            0xFFFF2D55.toInt(), // Red/pink
+            0xFF1DB954.toInt(), // Spotify green
+            0xFFFFCC00.toInt(), // Snapchat yellow
+            0xFF007AFF.toInt(), // Facebook blue
+            0xFFFF3B30.toInt(), // YouTube red
+            0xFF5856D6.toInt(), // Purple
+            0xFFFF9500.toInt()  // SoundCloud orange
+        )
+
+        val rectF = RectF()
+        var colorIdx = 0
+        for (r in -rows..rows) {
+            val offsetX = if (r % 2 == 0) 0f else step * 0.5f
+            for (c in -cols..cols) {
+                val cx = c * step + offsetX
+                val cy = r * step
+                rectF.set(cx - tileSize / 2f, cy - tileSize / 2f, cx + tileSize / 2f, cy + tileSize / 2f)
+                val baseColor = colors[Math.abs((colorIdx++) % colors.size)]
+                tilePaint.color = Color.argb(34, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+                tilePaint.style = Paint.Style.FILL
+                canvas.drawRoundRect(rectF, 12f * density, 12f * density, tilePaint)
+            }
         }
-        canvas.restoreToCount(grainSave)
+        canvas.restoreToCount(tileSave)
+
+        // 3. Smooth vertical fade gradient into pure black
+        paint.shader = LinearGradient(
+            0f, 0f, 0f, upperH,
+            intArrayOf(Color.argb(10, 18, 18, 18), Color.argb(160, 18, 18, 18), Color.rgb(0x12, 0x12, 0x12)),
+            floatArrayOf(0f, 0.65f, 1f), Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, w, upperH, paint)
         paint.shader = null
+
         canvas.restoreToCount(save)
     }
 
