@@ -110,7 +110,10 @@ class DirectHttpDownloader(
 
                             if (expected != null && position - before != expected) {
                                 if (position - before < expected) {
-                                    throw java.io.EOFException("Premature EOF: received ${position - before} of $expected bytes")
+                                    // A clean response body that ends before the declared range is a
+                                    // protocol error, not a transient socket failure. Retrying it would
+                                    // loop forever when the server keeps returning the same short body.
+                                    throw MediaProtocolException("Premature EOF: received ${position - before} of $expected bytes")
                                 } else {
                                     throw MediaProtocolException("Oversized media response")
                                 }
@@ -150,7 +153,12 @@ class DirectHttpDownloader(
                 }
             }
         } catch (e: Exception) {
-            if (e is MediaProtocolException) output.delete()
+            // These failures are terminal for this transfer: do not leave a partial file that a
+            // caller could mistake for a completed download. Transient IOExceptions are retried
+            // in the loop above and never reach this handler.
+            if (e is HttpMediaException || e is MediaProtocolException || e is InterruptedException) {
+                output.delete()
+            }
             throw e
         } finally { active = null }
     }
