@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Frozen Glass 1.6.0: pale surfaces, ice accent, dark system-bar icons. -->
     <style name="Theme.StreamDock" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">#188FD6</item>
@@ -13,7 +13,8 @@
         <item name="android:windowBackground">#E9F3FB</item>
         <item name="android:navigationBarColor">#EAF4FC</item>
         <item name="android:statusBarColor">#00000000</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <!-- API 24–26 ignore this framework attribute; API 27+ controls navigation-bar icon contrast. -->
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:colorAccent">#188FD6</item>
         <item name="android:alertDialogTheme">@style/Theme.StreamDock.Dialog</item>
     </style>
