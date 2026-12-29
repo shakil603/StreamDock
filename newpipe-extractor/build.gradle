@@ -13,7 +13,6 @@ dependencies {
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
     implementation 'com.google.protobuf:protobuf-javalite:4.35.1'
     implementation 'org.mozilla:rhino:1.8.1'
-    implementation 'org.mozilla:rhino-engine:1.8.1'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.ow2.asm:asm:9.7.1'
 }

@@ -16,6 +16,11 @@
     @androidx.annotation.Keep *;
 }
 
+# Rhino's optional Java-to-JSON bean converter references desktop JavaBeans
+# classes which are not present on Android. NewPipe uses Rhino's Context API,
+# not that converter or the javax.script adapter.
+-dontwarn java.beans.**
+
 # NewPipe is initialized directly (not through reflection). Its ServiceList and
 # extractor graph are therefore reachable from the app and can be shrunk normally.
 # youtubedl-android likewise uses direct Java calls; its native runtime is packaged
