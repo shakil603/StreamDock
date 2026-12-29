@@ -21,7 +21,13 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = '17' }
+    kotlinOptions {
+        jvmTarget = '17'
+        // media3's @UnstableApi (ERROR-level @RequiresOptIn): accept it at compile
+        // time module-wide; the matching androidx @OptIn annotations in code are
+        // what Android lint checks.
+        freeCompilerArgs += ['-opt-in=androidx.media3.common.util.UnstableApi']
+    }
     packaging {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST', 'META-INF/*.kotlin_module'] }
