@@ -56,7 +56,7 @@ object ProblemReport {
                 depth++
             }
         }
-        sb.appendLine("--- Recent app log (URLs & secrets removed) ---")
+        sb.appendLine("--- Recent app log (private values removed) ---")
         sb.append(recentLog.ifBlank { "No diagnostic events recorded yet." })
         return DiagnosticText.redact(sb.toString()).takeLast(20_000)
     }
