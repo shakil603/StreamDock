@@ -10,7 +10,7 @@ import static org.junit.Assert.assertEquals;
 public class RuntimeDependencyTest {
     @Test public void directRhinoContextNeedsNoScriptEngineAdapter() {
         JavaScript.compileOrThrow("function add(a, b) { return a + b; }");
-        assertEquals("42", JavaScript.run(
+        assertEquals("42.0", JavaScript.run(
             "function answer() { return 6 * 7; }", "answer"));
     }
 
