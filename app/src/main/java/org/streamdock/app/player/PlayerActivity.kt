@@ -23,11 +23,13 @@ import android.widget.ProgressBar
 import android.widget.RelativeLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.PlayerView
@@ -162,6 +164,9 @@ class PlayerActivity : AppCompatActivity() {
             setOnClickListener { action() }
         }
 
+    // PlayerView.setShowBuffering is @UnstableApi in media3-ui; opt in with the
+    // AndroidX annotation that Android lint recognises.
+    @OptIn(UnstableApi::class)
     private fun buildUi() {
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
