@@ -539,7 +539,8 @@ class MainActivity : AppCompatActivity() {
                     val base = if (url != null) repo.extract(url) else repo.searchYouTube(raw)
                     // Replace the engine's estimated sizes with the *actual* file size of each
                     // video/audio stream by asking the server directly (a tiny ranged request).
-                    status.text = "Measuring real file sizes…"
+                    // This block runs on Dispatchers.IO, so touch the view on the main thread.
+                    withContext(Dispatchers.Main) { status.text = "Measuring real file sizes…" }
                     MediaSizeProber.resolve(base)
                 }
                 media = info
