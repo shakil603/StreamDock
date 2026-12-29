@@ -60,7 +60,11 @@ jobs:
             echo "Verifying $apk"
             python3 tools/verify_url_codec_dex.py "$apk"
             python3 tools/verify_ffmpeg_runtime.py "$apk"
-            python3 tools/verify_browser_release.py "$apk"
+            if [[ "$apk" == *release* ]]; then
+              python3 tools/verify_browser_release.py "$apk" --mapping app/build/outputs/mapping/release/mapping.txt
+            else
+              python3 tools/verify_browser_release.py "$apk"
+            fi
           done
       - name: Report APK sizes and native payload
         if: success()

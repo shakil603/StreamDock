@@ -21,6 +21,11 @@
 # not that converter or the javax.script adapter.
 -dontwarn java.beans.**
 
+# protobuf-javalite uses reflection for generated message fields. Preserve the
+# generated messages and their members so YouTube xtags/playlist parsing keeps
+# working after R8 obfuscation.
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+
 # NewPipe is initialized directly (not through reflection). Its ServiceList and
 # extractor graph are therefore reachable from the app and can be shrunk normally.
 # youtubedl-android likewise uses direct Java calls; its native runtime is packaged
