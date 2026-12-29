@@ -32,6 +32,8 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon newpipe-extractor:test testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Build optimized release APK
+        run: ./gradlew --no-daemon assembleRelease --stacktrace
       - name: Report lint and test error locations
         if: failure()
         run: |
@@ -52,17 +54,37 @@ jobs:
                       msg = (fail.get('message') or '').replace('\n', ' ')[:300]
                       print(f"::error file=app/src/test,title={tc.get('classname')}::{tc.get('name')}: {msg}")
           PY
-      - name: Verify Android 9 URL codec compatibility in APK
-        run: python3 tools/verify_url_codec_dex.py app/build/outputs/apk/debug/app-debug.apk
-      - name: Verify packaged FFmpeg runtime dependencies for every ABI
-        run: python3 tools/verify_ffmpeg_runtime.py app/build/outputs/apk/debug/app-debug.apk
-      - name: Verify release boundaries (TeraBox engine + browser)
-        run: python3 tools/verify_browser_release.py app/build/outputs/apk/debug/app-debug.apk
-      - name: Upload universal debug APK
+      - name: Verify debug and release APKs
+        run: |
+          for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+            echo "Verifying $apk"
+            python3 tools/verify_url_codec_dex.py "$apk"
+            python3 tools/verify_ffmpeg_runtime.py "$apk"
+            python3 tools/verify_browser_release.py "$apk"
+          done
+      - name: Report APK sizes and native payload
+        if: success()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          for apk in [Path('app/build/outputs/apk/debug/app-debug.apk'), Path('app/build/outputs/apk/release/app-release-unsigned.apk')]:
+              with zipfile.ZipFile(apk) as archive:
+                  native_bytes = sum(item.file_size for item in archive.infolist() if item.filename.startswith('lib/'))
+              print(f'{apk}: {apk.stat().st_size} bytes ({apk.stat().st_size / 1024 / 1024:.1f} MiB); native payload: {native_bytes / 1024 / 1024:.1f} MiB')
+          PY
+      - name: Upload ARM64 debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: StreamDock-debug-APK
+          name: StreamDock-debug-arm64-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload ARM64 release APK (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: StreamDock-release-arm64-unsigned-APK
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 7
       - name: Upload reports

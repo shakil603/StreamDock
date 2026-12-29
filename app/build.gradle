@@ -12,8 +12,19 @@ android {
         versionCode 37
         versionName '1.9.0'
         ndk {
+            // The bundled Python/FFmpeg runtimes are the largest part of the APK.
+            // Ship one modern ARM64 APK by default instead of four architectures.
+            // Keep the old opt-in for universal/other-device builds:
+            //   -PtargetAbi=arm64-v8a,armeabi-v7a  or  -PtargetAbi=all
             def requestedAbi = providers.gradleProperty('targetAbi').orNull
-            abiFilters.addAll(requestedAbi ? [requestedAbi] : ['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'])
+            def supportedAbis = ['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64']
+            def selectedAbis = requestedAbi == null ? ['arm64-v8a'] :
+                    requestedAbi == 'all' ? supportedAbis :
+                    requestedAbi.split(',').collect { it.trim() }.findAll { !it.isEmpty() }
+            require(selectedAbis.every { supportedAbis.contains(it) }) {
+                "Unsupported targetAbi '${requestedAbi}'. Use arm64-v8a, armeabi-v7a, x86, x86_64, a comma-separated list, or all."
+            }
+            abiFilters.addAll(selectedAbis)
         }
     }
     compileOptions {
@@ -32,7 +43,13 @@ android {
         jniLibs { useLegacyPackaging = true }
         resources { excludes += ['META-INF/DEPENDENCIES', 'META-INF/INDEX.LIST', 'META-INF/*.kotlin_module'] }
     }
-    buildTypes { release { minifyEnabled false } }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
     testOptions {
         unitTests.includeAndroidResources = true
         unitTests.all {
@@ -69,7 +86,6 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-dash:1.6.1'
     implementation 'androidx.media3:media3-ui:1.6.1'
     implementation 'androidx.media3:media3-session:1.6.1'
-    implementation 'androidx.browser:browser:1.8.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1'
