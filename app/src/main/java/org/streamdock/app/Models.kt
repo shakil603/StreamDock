@@ -5,7 +5,9 @@ import java.net.URI
 data class PreviewStream(
     val label: String, val url: String, val audioUrl: String? = null,
     val headers: Map<String, String> = emptyMap(),
-    val audioHeaders: Map<String, String> = headers
+    val audioHeaders: Map<String, String> = headers,
+    val fileSize: Long = 0L,
+    val bitrate: Int = 0
 )
 data class MediaDetails(
     val source: String, val title: String, val author: String, val duration: Long,
