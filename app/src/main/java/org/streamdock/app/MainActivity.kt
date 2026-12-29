@@ -536,7 +536,11 @@ class MainActivity : AppCompatActivity() {
             try {
                 val repo = ExtractorRepository(application as DockApp)
                 val info = withContext(Dispatchers.IO) {
-                    if (url != null) repo.extract(url) else repo.searchYouTube(raw)
+                    val base = if (url != null) repo.extract(url) else repo.searchYouTube(raw)
+                    // Replace the engine's estimated sizes with the *actual* file size of each
+                    // video/audio stream by asking the server directly (a tiny ranged request).
+                    status.text = "Measuring real file sizes…"
+                    MediaSizeProber.resolve(base)
                 }
                 media = info
                 status.text = ""
