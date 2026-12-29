@@ -40,7 +40,7 @@ def class_present(dex, original, mapping):
     if descriptor in dex:
         return True
     mapped = obfuscated_name(mapping, original)
-    return mapped is not None and ('L' + mapped + ';').encode() in dex
+    return mapped is not None and ('L' + mapped.replace('.', '/') + ';').encode() in dex
 
 
 parser = argparse.ArgumentParser(description=__doc__)
