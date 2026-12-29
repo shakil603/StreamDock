@@ -18,12 +18,12 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
       - name: Install pinned SDK packages
         run: sdkmanager "platforms;android-35" "platforms;android-28" "build-tools;35.0.0"
       - name: Set up Gradle and validate wrapper
@@ -32,6 +32,26 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon newpipe-extractor:test testDebugUnitTest lintDebug assembleDebug --stacktrace
+      - name: Report lint and test error locations
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          report = Path('app/build/reports/lint-results-debug.xml')
+          if report.exists():
+              for issue in ET.parse(report).getroot().findall('issue'):
+                  if issue.get('severity') == 'Error':
+                      location = issue.find('location')
+                      file = location.get('file', '') if location is not None else ''
+                      line = location.get('line', '1') if location is not None else '1'
+                      print(f"::error file={file},line={line}::{issue.get('id')}: {issue.get('message')}")
+          for xml in list(Path('app/build/test-results').rglob('*.xml')) + list(Path('newpipe-extractor/build/test-results').rglob('*.xml')):
+              for tc in ET.parse(xml).getroot().iter('testcase'):
+                  for fail in list(tc.findall('failure')) + list(tc.findall('error')):
+                      msg = (fail.get('message') or '').replace('\n', ' ')[:300]
+                      print(f"::error file=app/src/test,title={tc.get('classname')}::{tc.get('name')}: {msg}")
+          PY
       - name: Verify Android 9 URL codec compatibility in APK
         run: python3 tools/verify_url_codec_dex.py app/build/outputs/apk/debug/app-debug.apk
       - name: Verify packaged FFmpeg runtime dependencies for every ABI

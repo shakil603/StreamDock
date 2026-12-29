@@ -18,6 +18,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import org.streamdock.app.MainActivity
@@ -92,6 +93,9 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
+    // DefaultHttpDataSource.Factory, DefaultMediaSourceFactory and MergingMediaSource are
+    // @UnstableApi in media3; opting in here keeps the compile (UnsafeOptInUsageError) green.
+    @OptIn(UnstableApi::class)
     private fun sourceOf(item: Playable): androidx.media3.exoplayer.source.MediaSource {
         val headers = if (item.headers.isEmpty()) mapOf(
             "User-Agent" to "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
