@@ -71,6 +71,7 @@ class MainActivity : AppCompatActivity() {
     private var updating = false
     private var selectedTab = 0
     private var pendingDlExport: DownloadItem? = null
+    private var selectedPreview: PreviewStream? = null
 
     private val chooseDlFolder = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val destination = result.data?.data
@@ -615,19 +616,25 @@ class MainActivity : AppCompatActivity() {
         }
         sheetView.addView(metaView)
 
-        // Options are built from the streams the engine really returned.
-        // Heights are read out of the preview labels ("720p", "1280x720", ...);
-        // no invented file sizes or qualities are shown.
+        // Options are built from the streams the engine really returned — all qualities, with
+        // actual file sizes from the source. No hardcoded sizes, no capped list.
         fun heightOf(label: String): Int {
             Regex("(\\d{3,4})\\s*p").find(label)?.let { return it.groupValues[1].toInt() }
             Regex("\\d{3,4}x(\\d{3,4})").find(label)?.let { return it.groupValues[1].toInt() }
             return 0
         }
-        val videoHeights = info.previews.map { heightOf(it.label) }.filter { it > 0 }.distinct().sortedDescending().take(5)
+        // Group video streams by height so each resolution shows only once with the best size.
+        val videoByHeight = info.previews
+            .filter { heightOf(it.label) > 0 && !it.label.startsWith("Audio", true) }
+            .groupBy { heightOf(it.label) }
+            .mapValues { (_, items) -> items.maxByOrNull { it.fileSize } ?: items.first() }
+        val videoHeights = videoByHeight.keys.sortedDescending() // ALL heights, no .take(5)
         val hasAudio = info.previews.any { it.label.startsWith("Audio", true) } || info.previews.any { it.audioUrl != null }
+        val audioStreams = info.previews.filter { it.label.startsWith("Audio", true) }
 
         var selectedKind = OutputKind.MP4
         var selectedHeight = videoHeights.firstOrNull { it <= 720 } ?: videoHeights.firstOrNull() ?: 0
+        selectedPreview = null
 
         val radioCards = mutableListOf<LinearLayout>()
         fun updateSelection(selectedCard: LinearLayout) {
@@ -659,6 +666,15 @@ class MainActivity : AppCompatActivity() {
             return row
         }
 
+        /** Format a file size in a compact human-readable string. */
+        fun humanSize(bytes: Long): String = when {
+            bytes <= 0 -> ""
+            bytes < 1_024 -> "${bytes} B"
+            bytes < 1_048_576 -> "%.0f KB".format(bytes / 1024.0)
+            bytes < 1_073_741_824 -> "%.1f MB".format(bytes / 1_048_576.0)
+            else -> "%.1f GB".format(bytes / 1_073_741_824.0)
+        }
+
         // Engine line: which engine owns this link, plus any honest notice.
         sheetView.addView(TextView(this).apply {
             text = "Engine: ${info.engine}" + (info.notice?.let { " • $it" } ?: "")
@@ -667,22 +683,46 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(10))
         })
 
-        // MUSIC SECTION (only when the source actually has audio)
+        // MUSIC SECTION — every audio stream the engine returned, with its real size.
         if (hasAudio) {
             sheetView.addView(kicker("Music", Color.rgb(0xF5, 0xB8, 0x00)).apply { setPadding(0, dp(4), 0, dp(4)) })
-            optionRow("Audio · M4A", "best audio") { selectedKind = OutputKind.M4A }
-            optionRow("Audio · MP3", "converted locally") { selectedKind = OutputKind.MP3 }
+            if (audioStreams.isNotEmpty()) {
+                // Individual audio streams with their real sizes (from NewPipe bitrate × duration
+                // or yt-dlp filesize field).
+                audioStreams.sortedByDescending { it.bitrate }.forEach { preview ->
+                    val sizeTag = humanSize(preview.fileSize)
+                    val bitrateTag = if (preview.bitrate > 0) " · ${preview.bitrate} kbps" else ""
+                    optionRow(preview.label, "$sizeTag$bitrateTag") { selectedKind = OutputKind.M4A; selectedPreview = preview }
+                }
+            } else {
+                optionRow("Audio · M4A", "best audio") { selectedKind = OutputKind.M4A }
+                optionRow("Audio · MP3", "converted locally") { selectedKind = OutputKind.MP3 }
+            }
         }
 
-        // VIDEO SECTION (only the qualities that really exist)
+        // VIDEO SECTION — every resolution the source actually offers, with real sizes.
         sheetView.addView(kicker("Video", Color.rgb(0xF5, 0xB8, 0x00)).apply { setPadding(0, dp(8), 0, dp(4)) })
         if (videoHeights.isEmpty()) {
-            optionRow("Best available", "MP4") { selectedKind = OutputKind.MP4; selectedHeight = 0 }
+            val preview = info.previews.firstOrNull()
+            val sizeTag = if (preview != null && preview.fileSize > 0) humanSize(preview.fileSize) else ""
+            optionRow("Best available", "MP4" + if (sizeTag.isNotBlank()) " · $sizeTag" else "") {
+                selectedKind = OutputKind.MP4; selectedHeight = 0; selectedPreview = preview
+            }
         } else {
             var defaultRow: LinearLayout? = null
             videoHeights.forEach { height ->
-                val row = optionRow("Video · ${height}p", if (height >= 1080) "Full HD" else if (height >= 720) "HD" else "MP4") {
-                    selectedKind = OutputKind.MP4; selectedHeight = height
+                val preview = videoByHeight[height]
+                val sizeTag = if (preview != null && preview.fileSize > 0) humanSize(preview.fileSize) else ""
+                val qualityTag = when {
+                    height >= 2160 -> "4K"
+                    height >= 1440 -> "QHD"
+                    height >= 1080 -> "Full HD"
+                    height >= 720 -> "HD"
+                    height >= 480 -> "SD"
+                    else -> "MP4"
+                }
+                val row = optionRow("Video · ${height}p", "$qualityTag" + if (sizeTag.isNotBlank()) " · $sizeTag" else "") {
+                    selectedKind = OutputKind.MP4; selectedHeight = height; selectedPreview = preview
                 }
                 if (height == selectedHeight) defaultRow = row
             }
@@ -713,7 +753,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun startDirectDownload(info: MediaDetails, kind: OutputKind, height: Int) {
         val safeName = BrowserPolicy.safeName(info.title).substringBeforeLast('.') + ".${kind.extension}"
-        chooseDestination(kind, isLocal = false, targetName = safeName, sourceUrl = info.source, height = height)
+        // Pass the estimated total from the selected preview so the transfer UI can show it.
+        val estimatedBytes = selectedPreview?.fileSize ?: 0L
+        chooseDestination(kind, isLocal = false, targetName = safeName, sourceUrl = info.source,
+            height = height, estimatedTotal = estimatedBytes)
     }
 
     private fun chooseDestination(
@@ -721,7 +764,8 @@ class MainActivity : AppCompatActivity() {
         isLocal: Boolean = false,
         targetName: String = "media.${kind.extension}",
         sourceUrl: String = "",
-        height: Int = 0
+        height: Int = 0,
+        estimatedTotal: Long = 0L
     ) {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -734,7 +778,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(Intent.EXTRA_TITLE, targetName)
         }
         pending = Data.Builder().putString("url", sourceUrl).putString("kind", kind.name)
-            .putInt("height", height).apply {
+            .putInt("height", height).putLong("estimatedTotal", estimatedTotal).apply {
                 if (isLocal) localUri?.let { putString("local", it.toString()) }
             }.build()
         saveFile.launch(intent)

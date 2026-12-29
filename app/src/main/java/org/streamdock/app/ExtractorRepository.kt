@@ -75,12 +75,22 @@ class ExtractorRepository(private val app: DockApp) {
         val service = NewPipe.getServiceByUrl(url)
         val info = StreamInfo.getInfo(service, url)
         val audio = info.audioStreams.filter { it.isUrl }
+        val durationSec = info.duration.coerceAtLeast(0).toDouble()
+        fun approxSize(kbps: Int): Long =
+            if (kbps > 0 && durationSec > 0) ((kbps.toLong() * 1000L * durationSec) / 8L).coerceAtLeast(0) else 0L
+
         val previews = info.videoStreams.filter { it.isUrl }.map {
-            PreviewStream("${it.resolution} · ${it.format?.name ?: "Video"}", it.content)
+            val size = approxSize(it.bitrate)
+            PreviewStream("${it.resolution} · ${it.format?.name ?: "Video"}", it.content,
+                fileSize = size, bitrate = it.bitrate)
         } + info.videoOnlyStreams.filter { it.isUrl && audio.isNotEmpty() }.map {
-            PreviewStream("${it.resolution} · adaptive", it.content, audio.first().content)
+            val size = approxSize(it.bitrate) + approxSize(audio.first().averageBitrate)
+            PreviewStream("${it.resolution} · adaptive", it.content, audio.first().content,
+                fileSize = size, bitrate = it.bitrate + audio.first().averageBitrate)
         } + audio.map {
-            PreviewStream("Audio · ${it.averageBitrate} kbps", it.content)
+            val size = approxSize(it.averageBitrate)
+            PreviewStream("Audio · ${it.averageBitrate} kbps", it.content,
+                fileSize = size, bitrate = it.averageBitrate)
         }
         return MediaDetails(url, info.name, info.uploaderName, info.duration,
             info.thumbnails.firstOrNull()?.url, "NewPipe", previews)
@@ -121,9 +131,13 @@ class ExtractorRepository(private val app: DockApp) {
             if (f.optBoolean("has_drm") || !f.optString("url").startsWith("https://")) continue
             val hasVideo = f.optString("vcodec", "none") != "none"
             val hasAudio = f.optString("acodec", "none") != "none"
+            val fileSize = f.optLong("filesize").coerceAtLeast(0L).let {
+                if (it <= 0) f.optLong("filesize_approx").coerceAtLeast(0L) else it
+            }
+            val bitrate = f.optInt("abr").let { if (it > 0) it else f.optInt("tbr") }
             if (hasAudio) previews += PreviewStream(
                 if (hasVideo) "${f.optInt("height")}p · ${f.optString("ext")}" else "Audio · ${f.optString("ext")}",
-                f.getString("url"), headers = headers(f))
+                f.getString("url"), headers = headers(f), fileSize = fileSize, bitrate = bitrate)
         }
         if (previews.isEmpty()) {
             throw ExtractionFailedException(
