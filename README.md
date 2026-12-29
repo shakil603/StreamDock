@@ -177,7 +177,7 @@ python3 tools/verify_ffmpeg_runtime.py app/build/outputs/apk/debug/app-debug.apk
 python3 tools/verify_browser_release.py app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Use Java 17, Android SDK platforms 35 and 28, build-tools 35.0.0. Gradle wrapper 8.11.1 / AGP 8.9.1 / Kotlin 2.1.20 are pinned. The GitHub Actions workflow includes the checks but has **not** been run remotely. Other ABIs/universal APKs were not locally tested. CI generates a different debug key unless you configure signing; do not expect an arbitrary CI APK to update the supplied signed APK.
+Use Java 17, Android SDK platforms 35 and 28, build-tools 35.0.0. Gradle wrapper 8.11.1 / AGP 8.9.1 / Kotlin 2.1.20 are pinned. The default APK now contains only **arm64-v8a**, rather than bundling Python/FFmpeg for all four ABIs. To opt into another architecture or a universal APK, use `-PtargetAbi=armeabi-v7a`, `-PtargetAbi=x86_64`, a comma-separated list, or `-PtargetAbi=all`. Release builds enable R8 code shrinking and resource shrinking; `app/proguard-rules.pro` preserves Android/JNI entry points. CI generates a different debug key unless you configure signing; do not expect an arbitrary CI APK to update the supplied signed APK.
 
 ## Sources and licensing
 
