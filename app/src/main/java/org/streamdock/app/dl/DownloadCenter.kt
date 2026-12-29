@@ -84,6 +84,23 @@ object DownloadCenter {
         return item.id
     }
 
+    /** Register a file that TransferWorker already downloaded and exported, so it
+     *  shows up in the Play tab's downloaded-media list (with a Play button) and
+     *  stays there across restarts. Deduped by destination: re-observing the same
+     *  finished work replaces the previous entry instead of duplicating it. */
+    @Synchronized fun recordCompleted(context: Context, url: String, name: String, mime: String, total: Long, destination: Uri) {
+        init(context)
+        val app = context.applicationContext
+        val item = DownloadItem(
+            url = url, name = name.ifBlank { "Downloaded media" }, mime = mime, total = total,
+            destUri = destination.toString(), status = DlStatus.COMPLETED, exported = true,
+            note = "Saved • " + DownloadItem.human(total)
+        )
+        DownloadStore.save(app, item)
+        state.value = listOf(item) + state.value.filterNot { it.destUri == item.destUri }
+        publish()
+    }
+
     fun pause(context: Context, id: String) {
         val item = state.value.firstOrNull { it.id == id } ?: return
         if (!item.active) return

@@ -29,9 +29,22 @@ object InputPolicy {
     }
     fun formatSelector(kind: OutputKind, height: Int): String {
         val limit = if (height > 0) "[height<=${height}]" else ""
+        // Exact-container formats first, then progressively looser fallbacks.
+        // A strict mp4-only selector fails outright on sites that only offer
+        // WebM/Matroska (or no height-capped progressive file); the transfer
+        // still merges/remuxes to the requested container and the container
+        // sniff names the saved file by what it really is.
         return when (kind) {
-            OutputKind.MP4 -> "bestvideo[ext=mp4]$limit+bestaudio[ext=m4a]/best[ext=mp4]$limit"
-            OutputKind.WEBM -> "bestvideo[ext=webm]$limit+bestaudio[ext=webm]/best[ext=webm]$limit"
+            OutputKind.MP4 -> "bestvideo[ext=mp4]$limit+bestaudio[ext=m4a]" +
+                "/bestvideo[ext=mp4]$limit+bestaudio" +
+                "/best[ext=mp4]$limit" +
+                "/bestvideo$limit+bestaudio" +
+                "/best$limit/best"
+            OutputKind.WEBM -> "bestvideo[ext=webm]$limit+bestaudio[ext=webm]" +
+                "/bestvideo[ext=webm]$limit+bestaudio" +
+                "/best[ext=webm]$limit" +
+                "/bestvideo$limit+bestaudio" +
+                "/best$limit/best"
             OutputKind.MP3, OutputKind.M4A -> "bestaudio/best"
         }
     }

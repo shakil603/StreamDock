@@ -394,7 +394,8 @@ class PlayerActivity : AppCompatActivity() {
         mediaController.setPlaybackSpeed(speeds[speedIndex])
         titleView.text = queue.getOrNull(mediaController.currentMediaItemIndex)?.title ?: "StreamDock"
         subtitleView.text = queue.getOrNull(mediaController.currentMediaItemIndex)?.subtitle ?: ""
-        if (audioOnly) setAudioOnly(true)
+        // Honor both the audioOnly extra and a queue item that asks to start as audio.
+        if (audioOnly || queue.getOrNull(mediaController.currentMediaItemIndex)?.preferAudio == true) setAudioOnly(true)
         mediaController.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playButton.setImageDrawable(DockIcon(if (isPlaying) "pause" else "play", Color.WHITE))
