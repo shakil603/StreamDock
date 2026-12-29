@@ -135,6 +135,14 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
         .retryOnConnectionFailure(false).build()
     private fun download(folder: File, kind: OutputKind) {
         val url = InputPolicy.validate(inputData.getString("url") ?: error("Missing URL"))
+        // A direct media file URL is the file itself — fetch those bytes as-is
+        // instead of asking yt-dlp to re-discover (and possibly miss) them.
+        // HLS playlists deliberately take the yt-dlp path below: segment
+        // fetching/muxing is an extractor's job.
+        if (!EngineRouter.isYouTube(url) && DirectMedia.isDirectFile(url)) {
+            downloadDirectFile(url, folder)
+            return
+        }
         // Hard engine boundary: YouTube -> NewPipe only; every other platform -> yt-dlp (Python) only.
         // A failure inside the owning engine is reported as-is; engines never substitute for each other.
         when (EngineRouter.engineFor(url)) {
@@ -152,6 +160,27 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
             }
             Engine.YTDLP -> downloadYtDlp(url, folder, kind)
         }
+    }
+    /** Download a direct media file byte-for-byte. Written to a neutral name:
+     *  the container sniff + document rename in [doWork] give it its true
+     *  extension afterwards, whatever the user picked in the sheet. */
+    private fun downloadDirectFile(url: String, folder: File) {
+        engine = "Direct file"
+        status("Direct file: downloading…", 0)
+        val output = File(folder, "media.bin")
+        var lastPercent = 0
+        http.download(
+            url, output, mapOf("User-Agent" to PipeDownloader.USER_AGENT), { isStopped },
+            onRetry = { attempt, error ->
+                val reason = (error.message ?: error.javaClass.simpleName).take(40)
+                status("Direct file: reconnecting ($reason, attempt $attempt)…", lastPercent)
+            }
+        ) { done, total ->
+            val percent = total?.takeIf { it > 0 }?.let { ((done.toDouble() / it) * 95).toInt() } ?: 0
+            lastPercent = percent
+            status("Direct file: downloading…", percent)
+        }
+        produced = output
     }
     private fun downloadYtDlp(url: String, folder: File, kind: OutputKind) = EngineBoundary.call("yt-dlp transfer") {
         engine = "yt-dlp (Python)"

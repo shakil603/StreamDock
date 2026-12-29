@@ -24,6 +24,20 @@ class ExtractorRepository(private val app: DockApp) {
 
     fun extract(raw: String, directYtDlp: Boolean = false): MediaDetails {
         val url = InputPolicy.validate(raw)
+        // A URL that *is* a media file (.mp4/.mp3/.m3u8/…) needs no extractor at
+        // all: play it and download it byte-for-byte (see DirectMedia). YouTube
+        // links never take this shortcut — the engine boundary below stays hard.
+        if (!EngineRouter.isYouTube(url) && DirectMedia.isPlayableDirect(url)) {
+            Diagnostics.stage("Analysis: direct media file (no extraction needed)")
+            return MediaDetails(
+                source = url,
+                title = DirectMedia.displayTitle(url),
+                author = EngineRouter.hostOf(url).ifBlank { "Direct file" },
+                duration = 0L, thumbnail = null, engine = "Direct file",
+                previews = listOf(PreviewStream(DirectMedia.label(url), url)),
+                notice = "Direct media file — played and downloaded exactly as linked."
+            )
+        }
         return when (EngineRouter.engineFor(url)) {
             Engine.NEWPIPE -> extractYouTube(url)
             Engine.YTDLP -> extractWithYtDlp(url, "Analyzed with yt-dlp (Python) — the engine for non-YouTube platforms.")

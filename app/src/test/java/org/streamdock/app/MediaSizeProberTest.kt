@@ -73,6 +73,15 @@ class MediaSizeProberTest {
         assertEquals(777L, resolved.previews.single().fileSize)
     }
 
+    @Test fun playlistsAreNotProbed() {
+        val url = server.url("/live/master.m3u8").toString()
+        val resolved = runBlocking {
+            MediaSizeProber.resolve(details(PreviewStream("HLS stream", url, fileSize = 999L)))
+        }
+        assertEquals(999L, resolved.previews.single().fileSize)
+        assertEquals(0, server.requestCount)
+    }
+
     @Test fun unmeasurableStreamKeepsEstimatedSize() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =

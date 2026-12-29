@@ -59,6 +59,10 @@ object MediaSizeProber {
 
     private fun probeOne(url: String, headers: Map<String, String>): Long {
         if (url.isBlank()) return 0L
+        // A playlist/manifest is not the media file: its byte length would be
+        // reported as the "file size", which is nonsense. Keep the estimate.
+        val ext = DirectMedia.extensionOf(url)
+        if (ext == "m3u8" || ext == "mpd") return 0L
         return rangeSize(url, headers) ?: headSize(url, headers) ?: 0L
     }
 

@@ -351,10 +351,12 @@ class MainActivity : AppCompatActivity() {
         val queueActions = LinearLayout(this)
         playSavedBtn = button("Play") {
             exported?.let { uri ->
+                val savedAudioOnly = contentResolver.getType(uri)?.startsWith("audio") == true
                 runCatching {
                     org.streamdock.app.player.PlayerActivity.start(
                         this,
-                        listOf(org.streamdock.app.player.Playable("Saved Download", "Saved download", uri.toString()))
+                        listOf(org.streamdock.app.player.Playable("Saved Download", "Saved download", uri.toString(), preferAudio = savedAudioOnly)),
+                        audioOnly = savedAudioOnly
                     )
                 }.onFailure {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
@@ -639,7 +641,9 @@ class MainActivity : AppCompatActivity() {
 
         var selectedKind = OutputKind.MP4
         var selectedHeight = videoHeights.firstOrNull { it <= 720 } ?: videoHeights.firstOrNull() ?: 0
-        selectedPreview = null
+        // The default selection must be a real preview, not just a highlighted row:
+        // Play and the size estimate both need the stream the user is looking at.
+        selectedPreview = videoByHeight[selectedHeight] ?: info.previews.firstOrNull()
 
         val radioCards = mutableListOf<LinearLayout>()
         fun updateSelection(selectedCard: LinearLayout) {
@@ -700,8 +704,9 @@ class MainActivity : AppCompatActivity() {
                     optionRow(preview.label, "$sizeTag$bitrateTag") { selectedKind = OutputKind.M4A; selectedPreview = preview }
                 }
             } else {
-                optionRow("Audio · M4A", "best audio") { selectedKind = OutputKind.M4A }
-                optionRow("Audio · MP3", "converted locally") { selectedKind = OutputKind.MP3 }
+                val fallback = info.previews.firstOrNull { it.audioUrl != null } ?: info.previews.firstOrNull()
+                optionRow("Audio · M4A", "best audio") { selectedKind = OutputKind.M4A; selectedPreview = fallback }
+                optionRow("Audio · MP3", "converted locally") { selectedKind = OutputKind.MP3; selectedPreview = fallback }
             }
         }
 
@@ -734,6 +739,23 @@ class MainActivity : AppCompatActivity() {
             defaultRow?.let { updateSelection(it) }
         }
 
+        // PLAY BUTTON — stream the selected preview right away, no download needed.
+        val playBtn = MaterialButton(this).apply {
+            text = "Play"
+            textSize = 15f
+            typeface = Dock.bold(this@MainActivity)
+            isAllCaps = false
+            setTextColor(Color.rgb(0xF5, 0xB8, 0x00))
+            backgroundTintList = ColorStateList.valueOf(Color.rgb(0x28, 0x28, 0x2C))
+            cornerRadius = dp(24)
+            minHeight = dp(48)
+            setOnClickListener {
+                sheet.dismiss()
+                playSelected(info, selectedKind)
+            }
+        }
+        sheetView.addView(playBtn, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(14) })
+
         // DOWNLOAD BUTTON
         val dlBtn = MaterialButton(this).apply {
             text = "Download"
@@ -754,6 +776,35 @@ class MainActivity : AppCompatActivity() {
         val sheetScroll = ScrollView(this).apply { addView(sheetView) }
         sheet.setContentView(sheetScroll)
         sheet.show()
+    }
+
+    /** Play the currently selected stream immediately (streaming, no download).
+     *  Adaptive previews carry separate video+audio URLs, which the playback
+     *  service merges; audio selections start in audio-only listening mode. */
+    private fun playSelected(info: MediaDetails, kind: OutputKind) {
+        val preview = selectedPreview ?: info.previews.firstOrNull()
+        if (preview == null) {
+            status.text = "Nothing to play for this link yet."
+            return
+        }
+        val audioOnly = kind == OutputKind.MP3 || kind == OutputKind.M4A ||
+            preview.label.startsWith("Audio", true) ||
+            (preview.audioUrl == null && DirectMedia.isAudio(preview.url))
+        val playable = org.streamdock.app.player.Playable(
+            title = info.title.ifBlank { preview.label },
+            subtitle = preview.label,
+            videoUrl = preview.url,
+            audioUrl = preview.audioUrl,
+            headers = preview.headers,
+            audioHeaders = preview.audioHeaders,
+            preferAudio = audioOnly,
+            hls = DirectMedia.isHls(preview.url)
+        )
+        runCatching {
+            org.streamdock.app.player.PlayerActivity.start(this, listOf(playable), audioOnly = audioOnly)
+        }.onFailure {
+            status.text = "Could not open the player: ${it.message?.take(100) ?: it.javaClass.simpleName}"
+        }
     }
 
     private fun startDirectDownload(info: MediaDetails, kind: OutputKind, height: Int) {
@@ -813,6 +864,20 @@ class MainActivity : AppCompatActivity() {
                     playSavedBtn.visibility = View.VISIBLE
                     openSavedBtn.visibility = View.VISIBLE
                     cancelSavedBtn.visibility = View.GONE
+                    // Keep the finished file in the Play tab list (persisted), so it
+                    // can be played again after the app restarts — not just right now.
+                    exported?.let { dest ->
+                        val displayName = runCatching {
+                            contentResolver.query(dest, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                                if (c.moveToFirst()) c.getString(0) else null
+                            }
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                            ?: dest.lastPathSegment?.substringAfterLast('/') ?: "Downloaded media"
+                        val size = runCatching { contentResolver.openFileDescriptor(dest, "r")?.use { it.statSize } }.getOrNull() ?: -1L
+                        val mime = runCatching { contentResolver.getType(dest) }.getOrNull().orEmpty()
+                        DownloadCenter.recordCompleted(this, media?.source.orEmpty(), displayName, mime, size, dest)
+                        renderDownloads()
+                    }
                     Toast.makeText(this, "Download finished! Tap Play to watch.", Toast.LENGTH_LONG).show()
                 }
                 WorkInfo.State.FAILED -> {
@@ -886,7 +951,8 @@ class MainActivity : AppCompatActivity() {
                     setOnClickListener {
                         org.streamdock.app.player.PlayerActivity.start(
                             this@MainActivity,
-                            listOf(org.streamdock.app.player.Playable(item.name, "Saved download", item.destUri))
+                            listOf(org.streamdock.app.player.Playable(item.name, "Saved download", item.destUri, preferAudio = isAudio)),
+                            audioOnly = isAudio
                         )
                     }
                 }
