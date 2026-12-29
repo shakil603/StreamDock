@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static gates for the unified player and Snaptube downloads architecture.
+"""Static gates for the unified player and StreamDock downloads architecture.
 
 These checks read sources (and, when an APK path is passed, the DEX/resources).
 They do not emulate playback, notifications or browsing on a device.
@@ -73,4 +73,4 @@ if len(sys.argv) > 1:
             assert cls in dex, cls
         assert b'MediaSessionService' in dex or b'androidx/media3/session/MediaSessionService' in dex
 
-print('PASS: unified player (audio-only + full controls), background playback service, real site icons, Snaptube downloads & player library.')
+print('PASS: unified player (audio-only + full controls), background playback service, real site icons, StreamDock downloads & player library.')

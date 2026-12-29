@@ -194,7 +194,7 @@ class GlassSurface(
 }
 
 /**
- * Page backdrop: Snaptube signature deep pitch dark background with tilted app tiles in the upper area.
+ * Page backdrop: StreamDock signature deep pitch dark background with tilted app tiles in the upper area.
  */
 class AuroraBackdrop(private val density: Float) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)

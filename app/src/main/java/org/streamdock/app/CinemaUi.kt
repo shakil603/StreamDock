@@ -134,7 +134,7 @@ object CinemaUi {
         }
 
     /**
-     * Bottom navigation. Exactly 3 Snaptube tabs: Download, Play, Tools.
+     * Bottom navigation. Exactly 3 StreamDock tabs: Download, Play, Tools.
      */
     fun nav(c: Context, selected: Int, action: (Int) -> Unit): LinearLayout = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL

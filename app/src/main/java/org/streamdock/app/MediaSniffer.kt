@@ -39,7 +39,7 @@ class MediaSniffer(private val limit: Int = 40) {
             if (!url.startsWith("https://", true)) return null   // Browser content is HTTPS-only; nothing else is offered.
             val lower = url.lowercase()
             if (rejectedWords.any { lower.contains(it) }) return null
-            // YouTube & Google Video progressive streams (VidMate / SnapTube style in-app network capture)
+            // YouTube & Google Video progressive streams (in-app network capture)
             if (lower.contains("googlevideo.com/videoplayback") || lower.contains("/videoplayback?")) {
                 if (lower.contains("mime=audio") || lower.contains("mime%3daudio") || lower.contains("mime%2faudio")) return Kind.AUDIO
                 return Kind.VIDEO

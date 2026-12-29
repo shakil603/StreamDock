@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Structural release gates for the Snaptube application release."""
+"""Structural release gates for the StreamDock application release."""
 from pathlib import Path
 import re, sys, zipfile, xml.etree.ElementTree as ET
 
@@ -24,6 +24,6 @@ if len(sys.argv) > 1:
         assert b'Lorg/streamdock/app/MainActivity;' in dex, 'MainActivity missing from APK DEX'
         assert b'Lorg/streamdock/app/player/PlayerActivity;' in dex, 'PlayerActivity missing from APK DEX'
         assert b'Lorg/streamdock/app/dl/DownloadCenter;' in dex, 'DownloadCenter missing from APK DEX'
-        assert b'Snaptube' in dex, 'Snaptube branding missing from APK DEX'
+        assert b'StreamDock' in dex, 'StreamDock branding missing from APK DEX'
 
-print('PASS: English strings, application security settings, permissions, and Snaptube APK structure.')
+print('PASS: English strings, application security settings, permissions, and StreamDock APK structure.')
