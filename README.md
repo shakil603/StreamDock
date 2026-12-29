@@ -1,8 +1,32 @@
-# StreamDock 1.8.3 — frozen-glass media browser
+# StreamDock 1.9.0 — media downloader with a hard engine boundary
 
-An **English-language Kotlin Android app** with a frozen-glass interface (frosted slabs, holographic rims, ice-blue accent, chrome wordmark), a built-in HTTPS browser, selectable web search, original-file browser downloads, and the proven NewPipe-first / local FFmpeg media workflow.
+An **English-language Kotlin Android app** (Download / Play / Tools) for saving
+video and audio from links, with an offline player, multi-connection in-app
+downloads, and local FFmpeg conversion.
 
-**Current APK:** ARM64 debug/test build, `org.streamdock.app`, versionCode **23**, versionName **1.8.3**. Same signing certificate as previously supplied builds. Android 7+ is the declared minimum; the user's known device is Symphony Z25 / Android 9 / ARM64.
+**Current build:** `org.streamdock.app`, versionCode **37**, versionName **1.9.0**.
+Android 7+ (minSdk 24) is the declared minimum.
+
+## Engine rule
+
+- **YouTube links are handled only by NewPipe.** No silent yt-dlp fallback.
+- **Every other platform is handled only by yt-dlp** — the Python library
+  bundled through youtubedl-android. NewPipe is never used for other sites.
+- Plain-text search is a YouTube search (NewPipe). Both analysis and downloads
+  use the same routing decision (`EngineRouter`).
+
+## Problem reports
+
+Any failure inside the app (link analysis, search, transfer, in-app download)
+produces a **problem report shown in the app that can be copied** — from the
+failure popup, the failed transfer/download card, or **Tools → Problem
+Report** (View / Copy / Share). Stream URLs and secrets are redacted
+automatically; nothing is uploaded anywhere.
+
+See `docs/UPDATE-1.9.0.md` for the full 1.9.0 change and fix list. The sections
+below describe earlier releases and are kept as history; where they mention
+removed Browser/Tera tabs or a "NewPipe-first, yt-dlp fallback" ladder, the
+1.9.0 engine rule above is the current behaviour.
 
 ## TeraBox share engine (1.3.0)
 

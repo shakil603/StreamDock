@@ -11,7 +11,6 @@ import androidx.work.*
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import java.io.File
 
 class TransferWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
@@ -117,7 +116,9 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
                 "destination" to finalDestination.toString(), "engine" to engine,
                 "container" to container.label, "notice" to renameNote))
         } catch (e: Exception) {
-            Diagnostics.error("$engine / $phase", e)
+            // Save a copyable problem report inside the app (Tools -> Diagnostics,
+            // or the Copy report button on the failed transfer card).
+            Diagnostics.failureReport("$engine / $phase", inputData.getString("url"), engine, e)
             // Keep full diagnostics, but put the actual final error before any warnings in the UI.
             val message = e.message.orEmpty()
             val summary = message.lineSequence().lastOrNull { it.startsWith("ERROR:") }
@@ -134,32 +135,28 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
         .retryOnConnectionFailure(false).build()
     private fun download(folder: File, kind: OutputKind) {
         val url = InputPolicy.validate(inputData.getString("url") ?: error("Missing URL"))
-        engine = "NewPipe"
-        status("NewPipe: identifying the service…", 0)
-        val app = applicationContext as DockApp
-        val service = EngineBoundary.call("NewPipe") {
-            app.initPipe()
-            try { NewPipe.getServiceByUrl(url) } catch (_: ExtractionException) { null }
-        }
-        if (service != null) {
-            try {
+        // Hard engine boundary: YouTube -> NewPipe only; every other platform -> yt-dlp (Python) only.
+        // A failure inside the owning engine is reported as-is; engines never substitute for each other.
+        when (EngineRouter.engineFor(url)) {
+            Engine.NEWPIPE -> {
+                engine = "NewPipe"
+                status("NewPipe: identifying the YouTube service…", 0)
+                val app = applicationContext as DockApp
+                val service = EngineBoundary.call("NewPipe") {
+                    app.initPipe()
+                    NewPipe.getServiceByUrl(url)
+                }
                 val transfer = NewPipeTransfer(http, processor, { isStopped }, ::status)
                 transfer.download(service, url, folder, kind, inputData.getInt("height", 0))
                 transfer.produced?.let { produced = it }
-            } catch (e: Exception) {
-                if (isStopped) throw e
-                Diagnostics.error("NewPipe failed for $url; engaging robust secondary engine (multi-client pipeline)", e)
-                status("NewPipe extraction unavailable; engaging robust multi-client engine…", 0)
-                downloadYtDlp(url, folder, kind)
             }
-        } else {
-            downloadYtDlp(url, folder, kind)
+            Engine.YTDLP -> downloadYtDlp(url, folder, kind)
         }
     }
     private fun downloadYtDlp(url: String, folder: File, kind: OutputKind) = EngineBoundary.call("yt-dlp transfer") {
-        engine = "yt-dlp"
+        engine = "yt-dlp (Python)"
         usedYtDlp = true
-        status("Multi-client engine: preparing stream transfer…", 0)
+        status("yt-dlp (Python): preparing stream transfer…", 0)
         (applicationContext as DockApp).initNative()
         val request = YoutubeDLRequest(url)
         request.addOption("--no-playlist")
@@ -167,7 +164,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
         request.addOption("--socket-timeout", "30")
         request.addOption("--retries", "10")
         request.addOption("--fragment-retries", "10")
-        request.addOption("--extractor-args", "youtube:player_client=android,ios,web;player_skip=configs")
+        // No YouTube-specific extractor arguments: this path never handles YouTube.
         request.addOption("--newline")
         request.addOption("-o", File(folder, "media.%(ext)s").absolutePath)
         request.addOption("-f", InputPolicy.formatSelector(kind, inputData.getInt("height", 0)))
@@ -182,7 +179,7 @@ class TransferWorker(context: Context, params: WorkerParameters) : Worker(contex
         if (isStopped) throw InterruptedException()
         YoutubeDL.getInstance().execute(request, id.toString(), false) { progress, _, _ ->
             if (isStopped) YoutubeDL.getInstance().destroyProcessById(id.toString())
-            else status("Multi-client engine: download / processing…", (progress * .95f).toInt())
+            else status("yt-dlp (Python): download / processing…", (progress * .95f).toInt())
         }
         // yt-dlp/FFmpeg may fall back to Matroska or another extension; trust the file that exists, not the wish.
         val written = folder.listFiles()?.filter { it.isFile && it.length() > 0 }

@@ -1,8 +1,6 @@
 package org.streamdock.app
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -57,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var playSavedBtn: View
     private lateinit var openSavedBtn: View
     private lateinit var cancelSavedBtn: View
+    private lateinit var copyReportBtn: View
     private lateinit var dlList: LinearLayout
     private lateinit var dlEmpty: TextView
 
@@ -125,7 +124,7 @@ class MainActivity : AppCompatActivity() {
         val incoming = intent.getStringExtra("browserMediaUrl") ?: intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         if (incoming.isNotBlank()) {
             searchInput.setText(incoming)
-            extract(incoming)
+            submitDownload(incoming)
         }
 
         getPreferences(MODE_PRIVATE).getString("work", null)?.let { runCatching { observe(UUID.fromString(it)) } }
@@ -145,7 +144,7 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= 33) permissions.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    /** Snaptube pure dark chrome: pitch black status bar and navigation bar. */
+    /** StreamDock pure dark chrome: pitch black status bar and navigation bar. */
     private fun applyGlassChrome() {
         window.statusBarColor = Color.rgb(0x12, 0x12, 0x12)
         window.navigationBarColor = Color.rgb(0x12, 0x12, 0x12)
@@ -201,7 +200,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         // ==========================================
-        // TAB 0: DOWNLOAD (Exact Snaptube Home Screen)
+        // TAB 0: DOWNLOAD (StreamDock home screen)
         // ==========================================
         val home = page()
 
@@ -251,14 +250,14 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(pillMore, LinearLayout.LayoutParams(-2, -2))
         home.addView(topBar)
 
-        // 2. Centered Snaptube Brand Wordmark
+        // 2. Centered StreamDock brand wordmark
         val brandBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, dp(115), 0, dp(26))
         }
         val brandTitle = TextView(this).apply {
-            text = "Snaptube"
+            text = "StreamDock"
             textSize = 42f
             typeface = Dock.bold(this@MainActivity)
             setTextColor(Color.rgb(0xF5, 0xB8, 0x00))
@@ -371,9 +370,16 @@ class MainActivity : AppCompatActivity() {
         cancelSavedBtn = CinemaUi.button(this, "Cancel", true) {
             workId?.let { WorkManager.getInstance(this).cancelWorkById(it) }
         }
+        copyReportBtn = CinemaUi.button(this, "Copy report", true) {
+            val report = Diagnostics.latestReport()
+            if (Diagnostics.copy(this, report)) Toast.makeText(this, "Problem report copied. Paste it anywhere to share it.", Toast.LENGTH_LONG).show()
+            else showProblemReport("Problem report", report)
+        }
         queueActions.addView(playSavedBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
         queueActions.addView(openSavedBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
-        queueActions.addView(cancelSavedBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        queueActions.addView(cancelSavedBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(4) })
+        queueActions.addView(copyReportBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        copyReportBtn.visibility = View.GONE
         queue.addView(queueActions)
         activeActions = queueActions
         playSavedBtn.visibility = View.GONE; openSavedBtn.visibility = View.GONE
@@ -447,14 +453,52 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Applied: $connections connections, $files concurrent files", Toast.LENGTH_SHORT).show()
         })
 
-        // 4. About Snaptube
+        // 4. About StreamDock
         val aboutCard = card(toolsPage)
-        aboutCard.addView(kicker("Snaptube Edition", Color.rgb(0xF5, 0xB8, 0x00)))
-        val installedVersion = runCatching { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }.getOrDefault("1.8.16")
-        aboutCard.addView(CinemaUi.display(this, "Snaptube / v$installedVersion", 18f))
-        aboutCard.addView(text("High-speed video & audio downloader engine.\nOffline player • Multi-thread downloads.", 12f, muted))
+        aboutCard.addView(kicker("StreamDock Edition", Color.rgb(0xF5, 0xB8, 0x00)))
+        val installedVersion = runCatching { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }.getOrDefault("1.9.0")
+        aboutCard.addView(CinemaUi.display(this, "StreamDock / v$installedVersion", 18f))
+        aboutCard.addView(text("YouTube is handled only by NewPipe; every other platform only by yt-dlp (Python).\nOffline player • Multi-thread downloads.", 12f, muted))
+
+        // 5. Diagnostics & copyable problem report
+        val diagCard = card(toolsPage)
+        diagCard.addView(kicker("Diagnostics", Color.rgb(0xF5, 0xB8, 0x00)))
+        diagCard.addView(CinemaUi.display(this, "Problem Report", 18f))
+        diagCard.addView(text("If anything fails in the app, a report is saved here. Copy it and paste it anywhere — no account or upload is involved. Link secrets and stream URLs are removed automatically.", 12f, muted))
+        diagCard.addView(button("View Problem Report") { showProblemReport("Problem report", Diagnostics.latestReport()) })
+        diagCard.addView(CinemaUi.button(this, "Copy Problem Report", true) {
+            val report = Diagnostics.latestReport()
+            if (Diagnostics.copy(this@MainActivity, report)) Toast.makeText(this@MainActivity, "Problem report copied.", Toast.LENGTH_SHORT).show()
+            else showProblemReport("Problem report", report)
+        })
+        diagCard.addView(CinemaUi.button(this, "Share Problem Report", true) {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Diagnostics.latestReport())
+            runCatching { startActivity(Intent.createChooser(send, "Share problem report")) }
+                .onFailure { Toast.makeText(this@MainActivity, "No app available to share text.", Toast.LENGTH_SHORT).show() }
+        })
 
         selectTab(0)
+    }
+
+    /** Shows a failure inside the app with its full copyable problem report. */
+    private fun showProblemReport(title: String, report: String) {
+        val body = TextView(this).apply {
+            text = report
+            textSize = 11.5f
+            setTextColor(Color.rgb(0xDD, 0xDD, 0xDD))
+            setTextIsSelectable(true)
+            typeface = Typeface.MONOSPACE
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val scroll = ScrollView(this).apply { addView(body) }
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(scroll)
+            .setPositiveButton("Copy report") { _, _ ->
+                if (Diagnostics.copy(this, report)) Toast.makeText(this, "Problem report copied.", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun selectTab(tab: Int) {
@@ -472,21 +516,26 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Please enter a link or search query", Toast.LENGTH_SHORT).show()
             return
         }
-        if (query.startsWith("http://") || query.startsWith("https://")) {
-            extract(query)
-        } else {
-            // Text query: format as search
-            extract("ytsearch:$query")
-        }
+        analyzeInput(query.trim())
     }
 
-    private fun extract(source: String) {
+    /**
+     * One entry point for typed text, shared links and pasted links:
+     *  - a link goes to its owning engine (YouTube -> NewPipe only, anything
+     *    else -> yt-dlp/Python only, see EngineRouter),
+     *  - plain text is a YouTube search handled by NewPipe.
+     * Any failure is shown in-app together with a copyable problem report.
+     */
+    private fun analyzeInput(raw: String) {
         if (updating) return
-        status.text = "Resolving video streams…"
+        val url = EngineRouter.urlOrNull(raw)
+        updating = true
+        status.text = if (url != null) "Resolving video streams…" else "Searching YouTube…"
         lifecycleScope.launch {
             try {
+                val repo = ExtractorRepository(application as DockApp)
                 val info = withContext(Dispatchers.IO) {
-                    ExtractorRepository(application as DockApp).extract(source, directYtDlp = false)
+                    if (url != null) repo.extract(url) else repo.searchYouTube(raw)
                 }
                 media = info
                 status.text = ""
@@ -494,13 +543,20 @@ class MainActivity : AppCompatActivity() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                status.text = "Extraction failed: ${e.message?.take(80) ?: "Check link"}"
-                Toast.makeText(this@MainActivity, "Could not resolve stream: ${e.message?.take(60)}", Toast.LENGTH_LONG).show()
+                val engine = url?.let { EngineRouter.engineFor(it).label }
+                val report = Diagnostics.failureReport(
+                    if (url != null) "Link analysis failed" else "YouTube search failed",
+                    url, engine, e
+                )
+                status.text = "Failed: ${e.message?.take(100) ?: "Check the link"} — tap Tools > Problem Report, or copy it from the popup."
+                showProblemReport("Could not resolve this link", report)
+            } finally {
+                updating = false
             }
         }
     }
 
-    /** Iconic Snaptube "Download video as" Bottom Sheet modal. */
+    /** "Download video as" bottom sheet, built from the streams the engine actually returned. */
     private fun showDownloadSheet(info: MediaDetails) {
         val sheet = BottomSheetDialog(this)
         val sheetView = LinearLayout(this).apply {
@@ -559,19 +615,21 @@ class MainActivity : AppCompatActivity() {
         }
         sheetView.addView(metaView)
 
+        // Options are built from the streams the engine really returned.
+        // Heights are read out of the preview labels ("720p", "1280x720", ...);
+        // no invented file sizes or qualities are shown.
+        fun heightOf(label: String): Int {
+            Regex("(\\d{3,4})\\s*p").find(label)?.let { return it.groupValues[1].toInt() }
+            Regex("\\d{3,4}x(\\d{3,4})").find(label)?.let { return it.groupValues[1].toInt() }
+            return 0
+        }
+        val videoHeights = info.previews.map { heightOf(it.label) }.filter { it > 0 }.distinct().sortedDescending().take(5)
+        val hasAudio = info.previews.any { it.label.startsWith("Audio", true) } || info.previews.any { it.audioUrl != null }
+
         var selectedKind = OutputKind.MP4
-        var selectedHeight = 720
+        var selectedHeight = videoHeights.firstOrNull { it <= 720 } ?: videoHeights.firstOrNull() ?: 0
 
-        // MUSIC SECTION
-        sheetView.addView(kicker("Music", Color.rgb(0xF5, 0xB8, 0x00)).apply { setPadding(0, dp(4), 0, dp(4)) })
-
-        val musicRows = listOf(
-            Triple("🎵  Fast (M4A)", "3.1 MB", OutputKind.M4A),
-            Triple("🎵  Classic MP3 (128 kbps)", "3.5 MB", OutputKind.MP3),
-            Triple("🎵  High Quality MP3 (320 kbps)", "8.8 MB", OutputKind.MP3)
-        )
         val radioCards = mutableListOf<LinearLayout>()
-
         fun updateSelection(selectedCard: LinearLayout) {
             radioCards.forEach { c ->
                 c.background = GradientDrawable().apply {
@@ -581,8 +639,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-
-        musicRows.forEach { (label, size, kind) ->
+        fun optionRow(label: String, detail: String, onPick: () -> Unit): LinearLayout {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -593,46 +650,43 @@ class MainActivity : AppCompatActivity() {
                     text = label; textSize = 13.5f; typeface = Dock.medium(this@MainActivity); setTextColor(Color.WHITE)
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(TextView(this@MainActivity).apply {
-                    text = size; textSize = 12f; setTextColor(Color.rgb(0x8E, 0x8E, 0x93))
+                    text = detail; textSize = 12f; setTextColor(Color.rgb(0x8E, 0x8E, 0x93))
                 })
             }
-            row.setOnClickListener {
-                selectedKind = kind
-                updateSelection(row)
-            }
+            row.setOnClickListener { onPick(); updateSelection(row) }
             radioCards.add(row)
             sheetView.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            return row
         }
 
-        // VIDEO SECTION
+        // Engine line: which engine owns this link, plus any honest notice.
+        sheetView.addView(TextView(this).apply {
+            text = "Engine: ${info.engine}" + (info.notice?.let { " • $it" } ?: "")
+            textSize = 11.5f
+            setTextColor(Color.rgb(0x8E, 0x8E, 0x93))
+            setPadding(0, 0, 0, dp(10))
+        })
+
+        // MUSIC SECTION (only when the source actually has audio)
+        if (hasAudio) {
+            sheetView.addView(kicker("Music", Color.rgb(0xF5, 0xB8, 0x00)).apply { setPadding(0, dp(4), 0, dp(4)) })
+            optionRow("Audio · M4A", "best audio") { selectedKind = OutputKind.M4A }
+            optionRow("Audio · MP3", "converted locally") { selectedKind = OutputKind.MP3 }
+        }
+
+        // VIDEO SECTION (only the qualities that really exist)
         sheetView.addView(kicker("Video", Color.rgb(0xF5, 0xB8, 0x00)).apply { setPadding(0, dp(8), 0, dp(4)) })
-        val videoRows = listOf(
-            Triple("▶  Fast 360p", "6.4 MB", 360),
-            Triple("▶  High Quality 720p HD", "18.2 MB", 720),
-            Triple("▶  Full HD 1080p", "42.5 MB", 1080)
-        )
-        videoRows.forEachIndexed { idx, (label, size, height) ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                isClickable = true
-                isFocusable = true
-                addView(TextView(this@MainActivity).apply {
-                    text = label; textSize = 13.5f; typeface = Dock.medium(this@MainActivity); setTextColor(Color.WHITE)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(TextView(this@MainActivity).apply {
-                    text = size; textSize = 12f; setTextColor(Color.rgb(0x8E, 0x8E, 0x93))
-                })
+        if (videoHeights.isEmpty()) {
+            optionRow("Best available", "MP4") { selectedKind = OutputKind.MP4; selectedHeight = 0 }
+        } else {
+            var defaultRow: LinearLayout? = null
+            videoHeights.forEach { height ->
+                val row = optionRow("Video · ${height}p", if (height >= 1080) "Full HD" else if (height >= 720) "HD" else "MP4") {
+                    selectedKind = OutputKind.MP4; selectedHeight = height
+                }
+                if (height == selectedHeight) defaultRow = row
             }
-            row.setOnClickListener {
-                selectedKind = OutputKind.MP4
-                selectedHeight = height
-                updateSelection(row)
-            }
-            radioCards.add(row)
-            if (idx == 1) updateSelection(row) // Default to 720p
-            sheetView.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+            defaultRow?.let { updateSelection(it) }
         }
 
         // DOWNLOAD BUTTON
@@ -652,7 +706,8 @@ class MainActivity : AppCompatActivity() {
         }
         sheetView.addView(dlBtn, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(14) })
 
-        sheet.setContentView(sheetView)
+        val sheetScroll = ScrollView(this).apply { addView(sheetView) }
+        sheet.setContentView(sheetScroll)
         sheet.show()
     }
 
@@ -691,6 +746,7 @@ class MainActivity : AppCompatActivity() {
             when (info.state) {
                 WorkInfo.State.RUNNING -> {
                     activeCard.visibility = View.VISIBLE
+                    copyReportBtn.visibility = View.GONE
                     val percent = info.progress.getInt("percent", 0)
                     activeTitle.text = "${info.progress.getString("engine") ?: "Transfer"} • $percent%"
                     activeStatus.text = info.progress.getString("stage") ?: "Transferring…"
@@ -703,7 +759,8 @@ class MainActivity : AppCompatActivity() {
                     activeProgress.progress = 100
                     activeTitle.text = "Completed ✓"
                     activeStatus.text = "File saved successfully."
-                    exported = pending?.getString("destination")?.let(Uri::parse)
+                    exported = info.outputData.getString("destination")?.let(Uri::parse)
+                    copyReportBtn.visibility = View.GONE
                     playSavedBtn.visibility = View.VISIBLE
                     openSavedBtn.visibility = View.VISIBLE
                     cancelSavedBtn.visibility = View.GONE
@@ -714,10 +771,12 @@ class MainActivity : AppCompatActivity() {
                     activeProgress.isIndeterminate = false
                     activeProgress.progress = 0
                     activeTitle.text = "Transfer failed"
-                    activeStatus.text = info.outputData.getString("error") ?: "Transfer failed."
+                    activeStatus.text = (info.outputData.getString("error") ?: "Transfer failed.") +
+                        "\nA problem report was saved — tap Copy report to copy it."
                     playSavedBtn.visibility = View.GONE
                     openSavedBtn.visibility = View.GONE
                     cancelSavedBtn.visibility = View.VISIBLE
+                    copyReportBtn.visibility = View.VISIBLE
                 }
                 WorkInfo.State.CANCELLED -> {
                     activeCard.visibility = View.GONE
@@ -794,6 +853,51 @@ class MainActivity : AppCompatActivity() {
                 }
                 row.addView(pBar, LinearLayout.LayoutParams(-1, dp(4)).apply { topMargin = dp(8) })
             }
+
+            if (item.note.isNotBlank()) {
+                row.addView(TextView(this).apply {
+                    text = item.note; textSize = 11.5f; setTextColor(Color.rgb(0x8E, 0x8E, 0x93))
+                    setPadding(0, dp(6), 0, 0)
+                })
+            }
+
+            // Failure inside the app comes with a selectable error and a copyable report.
+            if ((item.status == DlStatus.FAILED || item.status == DlStatus.EXPORT_FAILED) && item.error.isNotBlank()) {
+                row.addView(TextView(this).apply {
+                    text = item.error; textSize = 11.5f; setTextColor(Color.rgb(0xFF, 0x8A, 0x80))
+                    setTextIsSelectable(true)
+                    setPadding(0, dp(6), 0, 0)
+                })
+                val copyBtn = CinemaUi.button(this, "Copy problem report", true) {
+                    val report = Diagnostics.failureReport(
+                        "In-app download failed: ${item.name}", item.url, null,
+                        java.io.IOException(item.error.ifBlank { "Download failed" })
+                    )
+                    if (Diagnostics.copy(this@MainActivity, report)) {
+                        Toast.makeText(this@MainActivity, "Problem report copied.", Toast.LENGTH_SHORT).show()
+                    } else showProblemReport("Problem report", report)
+                }
+                row.addView(copyBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            }
+
+            // Controls that were previously unreachable in the UI.
+            val actions = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(8), 0, 0)
+            }
+            fun actionBtn(label: String, action: () -> Unit) {
+                val b = CinemaUi.button(this@MainActivity, label, true, action)
+                actions.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+            }
+            when (item.status) {
+                DlStatus.RUNNING, DlStatus.WAITING -> actionBtn("Pause") { DownloadCenter.pause(this@MainActivity, item.id); renderDownloads() }
+                DlStatus.PAUSED, DlStatus.FAILED, DlStatus.EXPORT_FAILED -> actionBtn("Resume") { DownloadCenter.resume(this@MainActivity, item.id); renderDownloads() }
+                else -> {}
+            }
+            if (item.status == DlStatus.FAILED) actionBtn("Restart") { DownloadCenter.restart(this@MainActivity, item.id); renderDownloads() }
+            if (item.status != DlStatus.COMPLETED) actionBtn("Cancel") { DownloadCenter.cancel(this@MainActivity, item.id); renderDownloads() }
+            if (item.status == DlStatus.COMPLETED) actionBtn("Delete") { DownloadCenter.delete(this@MainActivity, item.id); renderDownloads() }
+            if (actions.childCount > 0) row.addView(actions)
 
             dlList.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
