@@ -75,9 +75,16 @@ class ExtractorRepository(private val app: DockApp) {
         val service = NewPipe.getServiceByUrl(url)
         val info = StreamInfo.getInfo(service, url)
         val audio = info.audioStreams.filter { it.isUrl }
-        val durationSec = info.duration.coerceAtLeast(0).toDouble()
-        fun approxSize(kbps: Int): Long =
-            if (kbps > 0 && durationSec > 0) ((kbps.toLong() * 1000L * durationSec) / 8L).coerceAtLeast(0) else 0L
+        val durationSec = info.duration.coerceAtLeast(0L).toDouble()
+        fun approxSize(kbps: Int): Long {
+            if (kbps <= 0 || durationSec <= 0.0) return 0L
+            // Keep the calculation explicitly Double until the final conversion. Mixing
+            // Long and Int literals here makes Kotlin infer Number & Comparable<*> and
+            // the APK build fails instead of producing the estimated byte count.
+            return ((kbps.toDouble() * 1000.0 * durationSec) / 8.0)
+                .toLong()
+                .coerceAtLeast(0L)
+        }
 
         val previews = info.videoStreams.filter { it.isUrl }.map {
             val size = approxSize(it.bitrate)
